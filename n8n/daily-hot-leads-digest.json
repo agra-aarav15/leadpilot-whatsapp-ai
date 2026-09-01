@@ -1,0 +1,106 @@
+{
+  "name": "LeadPilot — Daily Hot-Lead Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily Hot-Lead Digest\n\nEvery morning at 9:00 this pulls all leads from LeadPilot's API, keeps the hot ones (score ≥ 60, still open), and sends a ranked digest to your Telegram.\n\n**Setup:**\n1. LeadPilot running → http://localhost:3002 (Docker n8n: `http://host.docker.internal:3002`)\n2. Telegram credentials (bot token from @BotFather) + your chat ID (from @userinfobot)\n3. Change the schedule in the trigger if you like\n\nIf there are no hot leads, nothing is sent.",
+        "height": 380,
+        "width": 380
+      },
+      "id": "note-digest",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-560, -40]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "sched-daily",
+      "name": "Every morning 9:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-440, 260]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:3002/api/leads",
+        "options": {}
+      },
+      "id": "http-leads",
+      "name": "Get Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-220, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const leads = $input.all().flatMap(i => Array.isArray(i.json) ? i.json : [i.json]);\nconst hot = leads\n  .filter(l => (l.score || 0) >= 60 && l.stage !== 'won' && l.stage !== 'lost')\n  .sort((a, b) => (b.score || 0) - (a.score || 0))\n  .slice(0, 10);\nif (!hot.length) return [];\nconst lines = hot.map(l =>\n  `• ${l.name || l.id} — score ${l.score} · ${l.stage}` +\n  `\\n   intent: ${l.profile?.intent || '—'} · budget: ${l.profile?.budget || '—'} · urgency: ${l.profile?.urgency || '—'}`\n);\nreturn [{ json: { text: `☀️ LeadPilot daily digest — ${hot.length} hot lead(s):\\n\\n${lines.join('\\n')}` } }];"
+      },
+      "id": "code-digest",
+      "name": "Build Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 260]
+    },
+    {
+      "parameters": {
+        "chatId": "PASTE_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "id": "tg-digest",
+      "name": "Send Digest (Telegram)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [220, 260]
+    }
+  ],
+  "connections": {
+    "Every morning 9:00": {
+      "main": [
+        [
+          {
+            "node": "Get Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Leads": {
+      "main": [
+        [
+          {
+            "node": "Build Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Digest (Telegram)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
