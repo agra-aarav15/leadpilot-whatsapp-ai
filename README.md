@@ -5,7 +5,7 @@
 > hanging (even when the AI provider is down). Wired into **n8n** on the official WhatsApp
 > Business Cloud API, with a QR-scan mode for zero-setup demos.
 
-**Version:** v2.0 · Status: ✅ verified end-to-end (simulator, webhook, n8n agent API, failover)
+**Version:** v2.0 · Tests: `npm test` covers lead scoring and the AI fallback path with a mocked AI engine (12 unit tests). `npm run smoke` checks API boot, the JSON store, scoring and the dashboard without WhatsApp or an AI key. Live WhatsApp, the Meta Cloud API webhook and the n8n workflows are not covered by automated tests.
 
 ---
 
